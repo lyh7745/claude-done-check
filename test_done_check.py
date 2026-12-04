@@ -33,14 +33,20 @@ CASES = [
 ]
 
 
+# 실제 손님 PC처럼: 한글이 든 경로, UTF-8 설정 없는 파이썬(윈도우 기본 cp949)
+TMP = tempfile.mkdtemp(suffix='_한글경로')
+ENV = {k: v for k, v in os.environ.items() if k not in ('PYTHONIOENCODING', 'PYTHONUTF8')}
+
+
 def run(rows, active):
-    with tempfile.NamedTemporaryFile('w', suffix='.jsonl', delete=False, encoding='utf-8') as f:
+    p = os.path.join(TMP, 't.jsonl')
+    with open(p, 'w', encoding='utf-8') as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + '\n')
-        p = f.name
-    out = subprocess.run([sys.executable, HOOK], input=json.dumps({'transcript_path': p, 'stop_hook_active': active}),
-                         capture_output=True, text=True, encoding='utf-8').stdout.strip()
+    payload = json.dumps({'transcript_path': p, 'stop_hook_active': active}, ensure_ascii=False).encode('utf-8')
+    out = subprocess.run([sys.executable, HOOK], input=payload, capture_output=True, env=ENV).stdout
     os.remove(p)
+    out = out.decode('utf-8').strip()   # 클로드 코드는 UTF-8로 읽는다 — 깨지면 여기서 실패
     return bool(out) and json.loads(out).get('decision') == 'block'
 
 
@@ -50,5 +56,6 @@ for name, rows, want, active in CASES:
     ok = got == want
     bad += not ok
     print(('OK ' if ok else 'XX ') + name + (' → 막음' if got else ' → 통과'))
+os.rmdir(TMP)
 print('모두 정상' if not bad else f'{bad}개 이상')
 sys.exit(1 if bad else 0)

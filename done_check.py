@@ -51,7 +51,8 @@ def is_real_user(row):
 
 
 def main():
-    data = json.loads(sys.stdin.read() or '{}')
+    # 윈도우 기본 인코딩(cp949)에 기대지 않는다: 들어오는 값은 UTF-8 바이트로 읽는다.
+    data = json.loads(sys.stdin.buffer.read().decode('utf-8', 'replace') or '{}')
     if data.get('stop_hook_active'):
         return 0
     path = data.get('transcript_path')
@@ -81,7 +82,8 @@ def main():
     reason = (f"완료 주장({', '.join(sorted(set(hits))[:3])})이 있는데 이번 요청 뒤로 확인 도구를 쓰지 않았습니다. "
               "테스트·명령 실행이나 파일을 다시 열어 결과를 직접 확인한 뒤, 본 결과를 근거로 다시 답하세요. "
               "확인할 수 없으면 '확인 안 됨'이라고 쓰세요.")
-    print(json.dumps({'decision': 'block', 'reason': reason}, ensure_ascii=False))
+    # 나가는 값은 ASCII(\uXXXX)로만 쓴다 → 어느 인코딩 PC에서도 JSON이 깨지지 않는다.
+    print(json.dumps({'decision': 'block', 'reason': reason}))
     return 0
 
 
